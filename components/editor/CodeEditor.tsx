@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Editor from "@monaco-editor/react";
 import { useRouter } from "next/navigation";
 import styles from "./editor.module.css";
@@ -79,6 +79,187 @@ const cppSignatures: Record<string, string> = {
   "pivotIndex": "int pivotIndex(vector<int>& nums)",
   "findMaxLength": "int findMaxLength(vector<int>& nums)"
 };
+
+function extendTestCases(
+  problemId: string, 
+  staticTestCases: any[], 
+  defaultTemplates: Record<string, string>,
+  functionName: string
+): any[] {
+  if (staticTestCases.length >= 15) {
+    return staticTestCases;
+  }
+
+  const extended = [...staticTestCases];
+  const targetCount = 15;
+  const needed = targetCount - staticTestCases.length;
+
+  try {
+    const rawJs = defaultTemplates.javascript || "";
+    let refFn: any;
+    
+    if (problemId === "min-stack") {
+      refFn = new Function(`${rawJs}\nreturn MinStack;`)();
+    } else {
+      refFn = new Function(`${rawJs}\nreturn ${functionName};`)();
+    }
+
+    if (!refFn) return staticTestCases;
+
+    const firstCase = staticTestCases[0];
+    if (!firstCase) return staticTestCases;
+
+    const firstInput = firstCase.input;
+    if (!Array.isArray(firstInput)) return staticTestCases;
+
+    const generateValue = (templateVal: any, index: number) => {
+      if (Array.isArray(templateVal)) {
+        if (templateVal.length > 0 && Array.isArray(templateVal[0])) {
+          const rows = Math.floor(Math.random() * 5) + 3;
+          const cols = Math.floor(Math.random() * 5) + 3;
+          return Array.from({ length: rows }, () => 
+            Array.from({ length: cols }, () => Math.floor(Math.random() * 50))
+          );
+        } else {
+          const len = Math.floor(Math.random() * 15) + 5;
+          if (templateVal.length > 0 && typeof templateVal[0] === 'string') {
+            return Array.from({ length: len }, () => 
+              Math.random().toString(36).substring(2, 5)
+            );
+          }
+          return Array.from({ length: len }, () => Math.floor(Math.random() * 100) - 20);
+        }
+      } else if (typeof templateVal === 'number') {
+        return Math.floor(Math.random() * 100) - 10;
+      } else if (typeof templateVal === 'string') {
+        const len = Math.floor(Math.random() * 8) + 3;
+        return Array.from({ length: len }, () => 
+          String.fromCharCode(97 + Math.floor(Math.random() * 26))
+        ).join('');
+      } else if (typeof templateVal === 'boolean') {
+        return Math.random() > 0.5;
+      }
+      return templateVal;
+    };
+
+    for (let i = 0; i < needed; i++) {
+      let generatedInput: any[];
+
+      if (problemId === "min-stack") {
+        const ops = ["push"];
+        const vals = [[Math.floor(Math.random() * 100) - 50]];
+        const opsPool = ["push", "pop", "top", "getMin"];
+        const size = Math.floor(Math.random() * 10) + 5;
+        
+        let stackSize = 1;
+        for (let j = 0; j < size; j++) {
+          let op = opsPool[Math.floor(Math.random() * opsPool.length)];
+          if (op === "pop" && stackSize === 0) {
+            op = "push";
+          }
+          if (op === "push") {
+            ops.push(op);
+            vals.push([Math.floor(Math.random() * 100) - 50]);
+            stackSize++;
+          } else {
+            ops.push(op);
+            vals.push([]);
+            if (op === "pop") stackSize--;
+          }
+        }
+        generatedInput = [ops, vals];
+      } else {
+        generatedInput = firstInput.map((val, index) => generateValue(val, index));
+        
+        if (problemId === "two-sum") {
+          const nums = generatedInput[0] as number[];
+          const idx1 = Math.floor(Math.random() * nums.length);
+          let idx2 = Math.floor(Math.random() * nums.length);
+          while (idx1 === idx2 && nums.length > 1) {
+            idx2 = Math.floor(Math.random() * nums.length);
+          }
+          generatedInput[1] = nums[idx1] + nums[idx2];
+        } else if (problemId === "best-time-to-buy-and-sell-stock") {
+          generatedInput[0] = (generatedInput[0] as number[]).map(p => Math.abs(p) + 1);
+        } else if (problemId === "valid-anagram") {
+          if (Math.random() > 0.5) {
+            const s1 = generatedInput[0] as string;
+            const s2 = s1.split('').sort(() => Math.random() - 0.5).join('');
+            generatedInput[1] = s2;
+          }
+        }
+      }
+
+      let expectedOutput: any;
+      if (problemId === "min-stack") {
+        const ops = generatedInput[0];
+        const vals = generatedInput[1];
+        const obj = new refFn();
+        const operationsOutput = [];
+        
+        for (let k = 0; k < ops.length; k++) {
+          const op = ops[k];
+          const val = vals[k][0];
+          if (op === "push") {
+            obj.push(val);
+            operationsOutput.push(null);
+          } else if (op === "pop") {
+            obj.pop();
+            operationsOutput.push(null);
+          } else if (op === "top") {
+            operationsOutput.push(obj.top());
+          } else if (op === "getMin") {
+            operationsOutput.push(obj.getMin());
+          }
+        }
+        expectedOutput = operationsOutput;
+      } else {
+        const inputClone = JSON.parse(JSON.stringify(generatedInput));
+        expectedOutput = refFn(...inputClone);
+      }
+
+      let inputString = "";
+      if (problemId === "min-stack") {
+        inputString = `operations = ${JSON.stringify(generatedInput[0])}, values = ${JSON.stringify(generatedInput[1])}`;
+      } else {
+        inputString = generatedInput.map((val, idx) => `param${idx + 1} = ${JSON.stringify(val)}`).join(', ');
+      }
+
+      extended.push({
+        input: generatedInput,
+        expected: expectedOutput,
+        inputString,
+        isHidden: true
+      });
+    }
+  } catch (e) {
+    console.error("Failed to generate extended dynamic test cases:", e);
+  }
+
+  return extended;
+}
+
+function getCleanedTemplate(language: string, functionName: string, problemId: string, defaultTemplates: Record<string, string>): string {
+  if (language === "javascript") {
+    if (problemId === "min-stack" || functionName === "MinStack") {
+      return `class MinStack {\n    constructor() {\n        \n    }\n    \n    push(val) {\n        \n    }\n    \n    pop() {\n        \n    }\n    \n    top() {\n        \n    }\n    \n    getMin() {\n        \n    }\n}`;
+    }
+    const rawJs = defaultTemplates.javascript || "";
+    const match = rawJs.match(/function\s+(\w+)\s*\(([^)]*)\)/);
+    if (match) {
+      const funcName = match[1];
+      const params = match[2];
+      return `function ${funcName}(${params}) {\n    // Write your JavaScript code here\n}`;
+    }
+    return `function ${functionName}() {\n    // Write your JavaScript code here\n}`;
+  }
+
+  if (language === "python") {
+    return defaultTemplates.python || `class Solution:\n    def ${functionName}(self):\n        pass`;
+  }
+
+  return getFallbackTemplate(language, functionName, problemId, defaultTemplates);
+}
 
 function getFallbackTemplate(language: string, functionName: string, problemId: string, defaultTemplates: Record<string, string>): string {
   if (language === "javascript") {
@@ -217,6 +398,10 @@ function deepEqual(a: any, b: any): boolean {
 export default function CodeEditor({ problemId, functionName, defaultTemplates, testCases }: CodeEditorProps) {
   const router = useRouter();
 
+  const extendedTestCases = useMemo(() => {
+    return extendTestCases(problemId, testCases, defaultTemplates, functionName);
+  }, [problemId, testCases, defaultTemplates, functionName]);
+
   // Languages supported
   const [language, setLanguage] = useState("javascript");
   const [code, setCode] = useState("");
@@ -287,7 +472,7 @@ export default function CodeEditor({ problemId, functionName, defaultTemplates, 
     if (savedDraft !== null) {
       setCode(savedDraft);
     } else {
-      const template = defaultTemplates[language] || getFallbackTemplate(language, functionName, problemId, defaultTemplates);
+      const template = getCleanedTemplate(language, functionName, problemId, defaultTemplates);
       setCode(template);
     }
   }, [problemId, language, defaultTemplates, functionName]);
@@ -321,7 +506,7 @@ export default function CodeEditor({ problemId, functionName, defaultTemplates, 
     setFailedHiddenCase(null);
     setOutput(isSubmit ? "Submitting and running all test cases against compilation sandbox..." : "Running test cases against compilation sandbox...");
 
-    const targetTestCases = isSubmit ? testCases : testCases.filter(tc => !tc.isHidden);
+    const targetTestCases = isSubmit ? extendedTestCases : extendedTestCases.filter(tc => !tc.isHidden);
 
     if (language === "javascript") {
       setTimeout(() => {
@@ -500,14 +685,14 @@ export default function CodeEditor({ problemId, functionName, defaultTemplates, 
     }
   };
 
-  const publicTestCases = testCases.filter(tc => !tc.isHidden);
+  const publicTestCases = extendedTestCases.filter(tc => !tc.isHidden);
   const currentCase = publicTestCases[selectedCaseIdx] || publicTestCases[0];
   const currentResult = runResults[selectedCaseIdx];
 
   const handleResetCode = () => {
     const confirmReset = window.confirm("Are you sure you want to reset the editor to the default template?");
     if (confirmReset) {
-      const template = defaultTemplates[language] || getFallbackTemplate(language, functionName, problemId, defaultTemplates);
+      const template = getCleanedTemplate(language, functionName, problemId, defaultTemplates);
       setCode(template);
       saveCodeDraft(problemId, language, template);
     }

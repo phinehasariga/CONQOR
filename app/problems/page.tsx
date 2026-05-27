@@ -128,14 +128,18 @@ export default function ProblemsCatalog() {
           <div className={styles.topicsGrid}>
             {filteredTopics.length > 0 ? (
               filteredTopics.map(topic => {
-                let badgeClass = styles.badgeLocked;
-                let statusLabel = "LOCKED";
+                let badgeClass = "";
+                let statusLabel = "";
+                let showBadge = false;
+
                 if (topic.badgeState === 'mastered') {
                   badgeClass = styles.badgeMastered;
                   statusLabel = "MASTERED 🏆";
+                  showBadge = true;
                 } else if (topic.badgeState === 'in_progress') {
                   badgeClass = styles.badgeInProgress;
                   statusLabel = "IN PROGRESS";
+                  showBadge = true;
                 }
 
                 return (
@@ -145,9 +149,11 @@ export default function ProblemsCatalog() {
                   >
                     <div className={styles.cardHeader}>
                       <h2 className={styles.cardTitle}>{topic.title}</h2>
-                      <span className={`${styles.completionBadge} ${badgeClass}`}>
-                        {mounted ? statusLabel : "LOCKED"}
-                      </span>
+                      {mounted && showBadge && (
+                        <span className={`${styles.completionBadge} ${badgeClass}`}>
+                          {statusLabel}
+                        </span>
+                      )}
                     </div>
 
                     <p className={styles.cardDescription}>{topic.description}</p>

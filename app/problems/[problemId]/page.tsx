@@ -100,9 +100,9 @@ export default function ProblemPage() {
             >
               ← Back to {problem.topicId.replace('-', ' ')}
             </Link>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <h1 className={styles.title}>{problem.title}</h1>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
+              <h1 className={styles.title} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{problem.title}</h1>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
                 {mounted && (
                   <button
                     onClick={() => toggleTodoProblem(problem.id)}
@@ -119,7 +119,9 @@ export default function ProblemPage() {
                       gap: '6px',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease',
-                      outline: 'none'
+                      outline: 'none',
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap'
                     }}
                     className="hover-scale"
                     title={bookmarked ? "Remove Bookmark" : "Add to To-Do"}
@@ -142,7 +144,9 @@ export default function ProblemPage() {
                     textTransform: 'uppercase',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px'
+                    gap: '6px',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap'
                   }}>
                     <span>✓</span> Solved
                   </div>

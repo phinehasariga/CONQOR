@@ -76,6 +76,31 @@ export function getCodeDraft(problemId: string, language: string): string | null
 }
 
 /**
+ * Helper to get unique, sorted day timestamps in descending order.
+ * Day timestamps represent midnight local time.
+ */
+function getUniqueSolvedDays(): number[] {
+  const solved = getCompletedProblems();
+  const uniqueDates = Object.values(solved)
+    .map(p => {
+      const d = new Date(p.solvedAt);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    })
+    .filter((val, index, self) => self.indexOf(val) === index);
+
+  if (uniqueDates.length === 0) return [];
+
+  return uniqueDates.map(dString => {
+    const [yyyy, mm, dd] = dString.split('-').map(Number);
+    const d = new Date(yyyy, mm - 1, dd, 0, 0, 0, 0);
+    return d.getTime();
+  }).sort((a, b) => b - a); // latest first
+}
+
+/**
  * Calculate dynamic streak count based on completed problem timestamps.
  * A streak is the number of consecutive calendar days up to today (or yesterday)
  * that have at least one solved problem.
@@ -83,19 +108,8 @@ export function getCodeDraft(problemId: string, language: string): string | null
 export function getStreakCount(): number {
   if (!isBrowser()) return 0;
   try {
-    const solved = getCompletedProblems();
-    const solvedDates = Object.values(solved)
-      .map(p => new Date(p.solvedAt).toLocaleDateString())
-      .filter((val, index, self) => self.indexOf(val) === index); // unique dates
-
-    if (solvedDates.length === 0) return 0;
-
-    // Convert dates to timestamp integers representing absolute local days
-    const days = solvedDates.map(dString => {
-      const d = new Date(dString);
-      d.setHours(0, 0, 0, 0);
-      return d.getTime();
-    }).sort((a, b) => b - a); // descending order (latest first)
+    const days = getUniqueSolvedDays();
+    if (days.length === 0) return 0;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -130,6 +144,52 @@ export function getStreakCount(): number {
     return streak;
   } catch (e) {
     console.error("Failed to calculate streak", e);
+    return 0;
+  }
+}
+
+/**
+ * Calculate the maximum historical streak achieved by the user.
+ * Traverses all consecutive date ranges and returns the length of the longest range.
+ */
+export function getMaxStreakCount(): number {
+  if (!isBrowser()) return 0;
+  try {
+    const days = getUniqueSolvedDays();
+    if (days.length === 0) return 0;
+
+    // Sort ascending for chronological calculation
+    const ascDays = [...days].sort((a, b) => a - b);
+    
+    let maxStreak = 0;
+    let currentSegment = 0;
+    let expectedMs = null;
+
+    for (let i = 0; i < ascDays.length; i++) {
+      const dayMs = ascDays[i];
+      if (expectedMs === null) {
+        currentSegment = 1;
+        expectedMs = dayMs + 24 * 60 * 60 * 1000;
+      } else if (dayMs === expectedMs) {
+        currentSegment++;
+        expectedMs = dayMs + 24 * 60 * 60 * 1000;
+      } else {
+        // Gap found: record max segment and start a new one
+        if (currentSegment > maxStreak) {
+          maxStreak = currentSegment;
+        }
+        currentSegment = 1;
+        expectedMs = dayMs + 24 * 60 * 60 * 1000;
+      }
+    }
+
+    if (currentSegment > maxStreak) {
+      maxStreak = currentSegment;
+    }
+
+    return maxStreak;
+  } catch (e) {
+    console.error("Failed to calculate max streak", e);
     return 0;
   }
 }

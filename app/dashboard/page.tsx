@@ -10,6 +10,7 @@ import { PROBLEMS } from "@/constants/problems";
 import { 
   getCompletedProblems, 
   getStreakCount, 
+  getMaxStreakCount,
   subscribeToProgress,
   getTodoProblems,
   toggleTodoProblem
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
   const [solvedMap, setSolvedMap] = useState<Record<string, { solvedAt: string }>>({});
   const [streak, setStreak] = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
   const [todoUpdateTrigger, setTodoUpdateTrigger] = useState(0);
   const [selectedProblemToAdd, setSelectedProblemToAdd] = useState("");
 
@@ -31,6 +33,7 @@ export default function Dashboard() {
     const updateStats = () => {
       setSolvedMap(getCompletedProblems());
       setStreak(getStreakCount());
+      setMaxStreak(getMaxStreakCount());
       setTodoUpdateTrigger(prev => prev + 1);
     };
 
@@ -372,6 +375,7 @@ export default function Dashboard() {
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>STREAK</span>
                       <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffcc00', textShadow: '0 0 4px rgba(255, 204, 0, 0.3)' }}>{mounted ? streak : 0} DAYS</span>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontWeight: 700, marginTop: '2px', letterSpacing: '0.5px' }}>BEST: {mounted ? maxStreak : 0} DAYS</span>
                     </div>
                   </div>
 
